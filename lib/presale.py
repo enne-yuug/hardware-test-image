@@ -413,8 +413,9 @@ def background(cmd):
         return None
 
 
-def run_live(cmd, root=False, prefix="   | "):
-    """Run cmd showing its output as it comes; (returncode, all output)."""
+def run_live(cmd, root=False, prefix="   | ", stop=None):
+    """Run cmd showing its output as it comes; (returncode, all output).
+    A line matching stop (a regex) ends it there."""
     try:
         p = subprocess.Popen(as_root(cmd) if root else cmd, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -424,6 +425,9 @@ def run_live(cmd, root=False, prefix="   | "):
     for line in p.stdout:
         lines.append(line)
         print(c("2", prefix + line.rstrip()), flush=True)
+        if stop and re.search(stop, line):
+            p.kill()
+            break
     return p.wait(), "".join(lines)
 
 
@@ -1153,7 +1157,14 @@ def graphics_auto():
         info("5.7 / B12: glmark2 skipped (--quick)")
         return
     say("   glmark2 on the screen: a few minutes")
-    rc, o = run_live(["glmark2-drm"])
+    # alpha=0: Intel graphics before Skylake (X220, X230, T430, ...) can't show
+    # a picture with an alpha channel, glmark2's default. It then prints an
+    # error per frame, shows nothing and still ends with a score
+    no_picture = r"Failed to (create FB|get gbm front buffer)"
+    rc, o = run_live(["glmark2-drm", "--visual-config", "alpha=0"], stop=no_picture)
+    if re.search(no_picture, o):
+        mark("5.7", "hand", "glmark2 can't draw on this screen: not tested")
+        return
     score = re.search(r"glmark2 Score:\s*(\d+)", o)
     if score:
         measure("B12", score.group(1))
