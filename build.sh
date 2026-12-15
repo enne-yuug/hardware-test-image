@@ -21,6 +21,8 @@
 # - the lid sleeps (releng ignores it), the power button doesn't switch off
 # - the Terminus console font
 # - root's ~/.zlogin starts presale-auto on tty1
+# - the boot doesn't wait for a TPM 2.0 or for network time, and the kernel's
+#   error messages stay off the console (dmesg has them)
 
 set -euo pipefail
 
@@ -131,6 +133,18 @@ perm() { # perm PATH MODE: file_permissions for a file in the overlay
 }
 echo >>"$PROFILE/profiledef.sh"
 
+# kernel options, on every boot menu entry (they all have archisobasedir=):
+# - systemd.tpm2_wait=no: when the firmware says there's a TPM 2.0 but Linux
+#   gets no /dev/tpmrm0 (seen on a Libreboot X270), the boot stops for 90 s
+# - loglevel=3: kernel errors that repeat (the same TPM, every 10 s) don't
+#   print over presale-guided's questions; dmesg still has them
+step "Boot menu: kernel options"
+KERNEL_OPTS="systemd.tpm2_wait=no loglevel=3"
+mapfile -t menus < <(grep -rlF 'archisobasedir=%INSTALL_DIR%' \
+	"$PROFILE"/{efiboot,syslinux,grub} 2>/dev/null || true)
+((${#menus[@]})) || die "no boot menu entries found in the releng profile (did archiso change?)"
+sed -i "s|archisobasedir=%INSTALL_DIR%|& $KERNEL_OPTS|" "${menus[@]}"
+
 # packages.txt: names checked against pacman first, so a typo stops the
 # build now, not halfway through
 step "Profile: packages.txt"
@@ -171,6 +185,11 @@ rm -rf "$OVERLAY"/etc/systemd/network "$OVERLAY"/etc/systemd/system/systemd-netw
 enable_unit NetworkManager.service multi-user.target.wants
 enable_unit NetworkManager-dispatcher.service multi-user.target.wants dbus-org.freedesktop.nm-dispatcher.service
 enable_unit NetworkManager-wait-online.service network-online.target.wants
+
+# releng holds pacman's keyring back until the clock is set from the network,
+# which shows as an endless start job when there isn't one. The tests don't
+# need it; the clock is still set (systemd-timesyncd stays)
+rm -f "$OVERLAY/etc/systemd/system/sysinit.target.wants/systemd-time-wait-sync.service"
 
 # Wi-Fi networks presale-auto connects to by itself: NetworkManager keyfiles,
 # kept out of git (see the README for how to make one)

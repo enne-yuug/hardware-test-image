@@ -151,6 +151,10 @@ changes it:
 - It makes the lid sleep (releng ignores it, which made 12.2 impossible).
   The power button is ignored, so pressing it to wake from sleep can't also
   switch the laptop off. Shut down with `poweroff`, or hold the button.
+- It doesn't wait at boot for a TPM 2.0 (`systemd.tpm2_wait=no`: up to 90 s
+  on a Libreboot X270) or for network time.
+- It keeps kernel errors off the console (`loglevel=3`), so they don't print
+  over the scripts. `dmesg` has them all.
 - It sets the console font to Terminus `ter-v22b`.
 - It adds a short motd, and the autostart in root's `~/.zlogin`.
 
