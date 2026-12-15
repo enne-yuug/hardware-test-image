@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""presale-guided: the Laptop Test Guide (v3) checks that need a person.
+
+Charging, the charger plug, running on battery (with 2 minutes of load) and
+USB-C charging, the screen, brightness and touch, every key and light, the
+touchpad and TrackPoint, speakers, earbuds, microphone and camera, every
+port with a monitor plugged in, the readers, the lid, and the fan by ear;
+plus any network or sleep test presale-auto couldn't do on its own. It tells
+you what to plug in or look at and asks y/n, then saves the filled-in report
+(presale-auto's results included) on a second USB stick.
+
+  presale-guided               everything, in order
+  presale-guided 5 7.3 B4      chosen sections / items
+  presale-guided summary       print the results so far (both scripts')
+  presale-guided pdf [DIR]     save the filled-in report again (or in DIR)
+  presale-guided --list        what it can run
+  presale-guided --quick       shorter waits (idle on battery, load)
+  presale-guided --no-pdf      don't save the report at the end
+"""
+
+import os
+import sys
+
+# lib/ next to bin/ in the repo; /usr/local/lib/presale-test on the image
+for lib in (os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"),
+            "/usr/local/lib/presale-test"):
+    if os.path.exists(os.path.join(lib, "presale.py")):
+        sys.path.insert(0, lib)
+        break
+
+import presale  # noqa: E402
+
+presale.main("guided")

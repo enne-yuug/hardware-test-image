@@ -1,0 +1,7 @@
+# ISOs: build output, kept on the USB stick, not in git
+/out/
+*.iso
+
+# saved Wi-Fi networks for the image: they hold passwords
+/wifi/
+__pycache__/

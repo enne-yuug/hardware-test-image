@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""presale-auto: the Laptop Test Guide (v3) checks that need nobody.
+
+Specs (A), battery health and charge limit, storage (SMART, self-test, read
+speed), graphics (glmark2), idle temperature and 10 minutes of full load,
+sleep (woken by the RTC alarm), Libreboot, and the network tests it can do
+on its own: Wi-Fi with a network saved in the image, Ethernet if a cable is
+in, a Bluetooth scan. It never asks anything; at the end it saves the
+filled-in report on a second USB stick. On the test image it starts by
+itself on tty1 once per boot. presale-guided does the rest.
+
+  presale-auto                 everything (about 30 minutes)
+  presale-auto 10 11.3 B7      chosen sections / items
+  presale-auto summary         print the results so far (both scripts')
+  presale-auto pdf [DIR]       save the filled-in report again (or in DIR)
+  presale-auto --list          what it can run
+  presale-auto --quick         skip the long waits (idle, load, glmark2)
+  presale-auto --reset         forget this boot's results
+  presale-auto --no-pdf        don't save the report at the end
+"""
+
+import os
+import sys
+
+# lib/ next to bin/ in the repo; /usr/local/lib/presale-test on the image
+for lib in (os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"),
+            "/usr/local/lib/presale-test"):
+    if os.path.exists(os.path.join(lib, "presale.py")):
+        sys.path.insert(0, lib)
+        break
+
+import presale  # noqa: E402
+
+presale.main("auto")

@@ -1,0 +1,75 @@
+# What the test image adds to archiso's releng profile (the plain Arch live
+# system): everything presale-auto and presale-guided run, plus a few tools
+# for checking things by hand. Grouped by the Laptop Test Guide section that
+# uses them. Some are in releng already; they're listed anyway so the image
+# doesn't depend on releng keeping them. build.sh checks every name with
+# `pacman -Si` before it starts. One per line; '#' starts a comment.
+
+# --- the scripts themselves
+python
+python-pymupdf      # fills in report/report-fillable.pdf
+terminus-font       # the console font (ter-v22b): has the °, —, √ and × they print
+
+# --- specs and hardware inventory (A, 2, 3)
+dmidecode
+pciutils            # lspci -k: cards and their drivers
+usbutils            # lsusb
+inxi                # by hand: inxi -Fxx, a one-screen summary
+lshw                # by hand: lshw -short, every device
+hwinfo
+tpm2-tools          # TPM checks (Lane A)
+fwupd               # fwupdmgr get-devices: firmware versions, e.g. T480 Thunderbolt
+
+# --- memory (3)
+memtest86+          # boot-menu memory test, BIOS
+memtest86+-efi      # boot-menu memory test, UEFI
+memtester           # by hand: an in-Linux recheck, memtester 2G 1
+
+# --- battery (4)
+upower              # by hand: upower -d
+acpi                # by hand: acpi -bi
+
+# --- screen and graphics (5): straight on the display, no desktop
+mesa-utils          # eglinfo -B: GPU and driver
+glmark2             # glmark2-drm: GPU load and the B12 score
+mpv                 # colours, colour bars and the webcam, full screen (DRM)
+brightnessctl       # brightness steps
+
+# --- keyboard and pointing (6)
+evtest              # by hand: every key, as the kernel sees it
+
+# --- sound (7, 9.6)
+pipewire
+pipewire-pulse      # pactl: sinks, jack detection, HDMI profiles
+pipewire-alsa       # speaker-test through pipewire
+wireplumber         # wpctl: volume and mute
+alsa-utils          # speaker-test
+alsa-ucm-conf       # sound cards that need UCM (most Intel laptops since ~2019)
+sof-firmware        # Intel laptops with digital mics: no sound card without it
+
+# --- camera and networking (7, 8)
+v4l-utils           # v4l2-ctl
+networkmanager      # nmcli and nmtui (instead of releng's iwd + systemd-networkd)
+bluez               # Bluetooth daemon (enabled by build.sh)
+bluez-utils         # bluetoothctl
+iw                  # by hand: Wi-Fi link details
+ethtool             # by hand: Ethernet link details
+speedtest-cli       # B13
+curl
+modemmanager        # mmcli: WWAN cards
+
+# --- ports (9)
+bolt                # boltctl: Thunderbolt devices
+ccid                # smart card reader driver
+pcsc-tools          # pcsc_scan (pcscd.socket is enabled in releng)
+fprintd             # fingerprint reader: enrol and verify
+
+# --- storage and wiping (10)
+smartmontools       # smartctl
+nvme-cli            # nvme id-ctrl, nvme format
+hdparm              # read speed, ATA secure erase
+
+# --- heat and fans (11)
+lm_sensors          # by hand: sensors
+stress-ng           # CPU load with result checking
+s-tui               # by hand: live graph of temps, clocks and power
