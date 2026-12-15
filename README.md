@@ -37,6 +37,13 @@ nmcli --offline connection add type wifi con-name workshop ssid "Workshop" \
     wifi-sec.key-mgmt wpa-psk wifi-sec.psk "the password" > wifi/workshop.nmconnection
 ```
 
+Or let the build take the network this machine is on (SSID and password,
+read from NetworkManager; nothing is written to the repo):
+
+```sh
+sudo ./build.sh --host-wifi
+```
+
 Without one, `presale-auto` leaves 8.1 open and `presale-guided` connects
 with `nmtui`.
 
