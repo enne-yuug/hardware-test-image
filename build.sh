@@ -30,9 +30,10 @@ NAME=hardware-test
 OUT=$REPO/out
 WORK=/var/tmp/hardware-test-iso
 KEEP_WORK=0
-HOST_WIFI=0
+HOST_WIFI=1
 
 step() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
 die() {
 	printf '\033[1;31merror:\033[0m %s\n' "$*" >&2
 	exit 1
@@ -44,13 +45,14 @@ Usage: sudo ./build.sh [options]
 
 Builds the hardware test ISO (archiso, releng profile + the laptop tests).
 
-  -o, --out DIR    where the ISO goes (default: $OUT)
-      --work DIR   scratch space, a few GB; wiped before and after
-                   (default: $WORK)
-      --keep-work  leave the work dir after the build (to look inside)
-      --host-wifi  put the Wi-Fi network this machine is on into the image
-                   (SSID and password), for presale-auto's Wi-Fi test
-  -h, --help       this help
+  -o, --out DIR       where the ISO goes (default: $OUT)
+      --work DIR      scratch space, a few GB; wiped before and after
+                      (default: $WORK)
+      --keep-work     leave the work dir after the build (to look inside)
+      --no-host-wifi  leave out the Wi-Fi network this machine is on (by
+                      default its SSID and password go into the image, for
+                      presale-auto's Wi-Fi test)
+  -h, --help          this help
 EOF
 }
 
@@ -67,7 +69,7 @@ while (($#)); do
 		shift
 		;;
 	--keep-work) KEEP_WORK=1 ;;
-	--host-wifi) HOST_WIFI=1 ;;
+	--no-host-wifi) HOST_WIFI=0 ;;
 	-h | --help)
 		usage
 		exit 0
@@ -182,34 +184,48 @@ for f in "$REPO"/wifi/*.nmconnection; do
 done
 shopt -u nullglob
 
-# --host-wifi: the network this machine is connected to, as a fresh keyfile
-# with only the SSID and password (the host's own one is tied to its Wi-Fi
-# card by interface name and MAC address). Straight into the image: nothing
-# is written to the repo.
-if ((HOST_WIFI)); then
-	command -v nmcli >/dev/null || die "--host-wifi: no nmcli (this machine doesn't run NetworkManager)"
+# the network this machine is connected to (unless --no-host-wifi), as a
+# fresh keyfile with only the SSID and password (the host's own one is tied
+# to its Wi-Fi card by interface name and MAC address). Straight into the
+# image: nothing is written to the repo. If it can't be done, the build goes
+# on without it.
+host_wifi() {
+	local con ssid keymgmt psk name sec=()
+	command -v nmcli >/dev/null || {
+		warn "no Wi-Fi from this machine: no nmcli (it doesn't run NetworkManager)"
+		return
+	}
 	con=$(nmcli -t -f NAME,TYPE connection show --active | awk -F: '$2 == "802-11-wireless" { print $1; exit }')
-	[[ -n $con ]] || die "--host-wifi: not connected to a Wi-Fi network"
+	[[ -n $con ]] || {
+		warn "no Wi-Fi from this machine: not connected to a Wi-Fi network"
+		return
+	}
 	field() { nmcli -s -g "$1" connection show "$con" | sed 's/\\\(.\)/\1/g'; }
 	ssid=$(field 802-11-wireless.ssid)
 	keymgmt=$(field 802-11-wireless-security.key-mgmt)
-	sec=()
 	case $keymgmt in
 	"") ;; # open network
 	wpa-psk | sae)
 		psk=$(field 802-11-wireless-security.psk)
-		[[ -n $psk ]] || die "--host-wifi: $con's password isn't stored by NetworkManager (a desktop keyring has it?); use wifi/ instead"
+		[[ -n $psk ]] || {
+			warn "no Wi-Fi from this machine: $con's password isn't stored by NetworkManager (a desktop keyring has it?); use wifi/"
+			return
+		}
 		sec=(wifi-sec.key-mgmt "$keymgmt" wifi-sec.psk "$psk")
 		;;
-	*) die "--host-wifi: $con uses $keymgmt (enterprise?); only password networks work, use wifi/ instead" ;;
+	*)
+		warn "no Wi-Fi from this machine: $con uses $keymgmt (enterprise?), only password networks work; use wifi/"
+		return
+		;;
 	esac
 	name="host-$(tr -c 'A-Za-z0-9_-' _ <<<"$ssid" | sed 's/_$//').nmconnection"
 	nmcli --offline connection add type wifi con-name "$ssid" ssid "$ssid" "${sec[@]}" \
 		>"$OVERLAY/etc/NetworkManager/system-connections/$name"
 	chmod 600 "$OVERLAY/etc/NetworkManager/system-connections/$name"
 	perm "/etc/NetworkManager/system-connections/$name" 600
-	step "Overlay: Wi-Fi network $ssid (this machine's, --host-wifi)"
-fi
+	step "Overlay: Wi-Fi network $ssid (this machine's; --no-host-wifi leaves it out)"
+}
+((!HOST_WIFI)) || host_wifi
 
 enable_unit bluetooth.service bluetooth.target.wants dbus-org.bluez.service # bluetoothctl
 enable_unit pcscd.socket sockets.target.wants                               # pcsc_scan (releng has it too)

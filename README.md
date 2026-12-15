@@ -28,20 +28,19 @@ The ISO boots by BIOS or UEFI, from Ventoy too. ISOs are build output:
 ### Wi-Fi without typing
 
 `presale-auto` can only test Wi-Fi (8.1, B13) with a network the image
-already knows. Put NetworkManager keyfiles in `wifi/` (git-ignored, since
+already knows. By default the build puts in the network this machine is
+connected to: its SSID and password, read from NetworkManager, written
+straight into the image and never into the repo. `sudo ./build.sh
+--no-host-wifi` leaves it out. If it can't be read (wired only, a work
+login that needs a username), the build warns and goes on without it.
+
+For other networks, put NetworkManager keyfiles in `wifi/` (git-ignored, since
 they hold the password) and rebuild:
 
 ```sh
 mkdir -p wifi
 nmcli --offline connection add type wifi con-name workshop ssid "Workshop" \
     wifi-sec.key-mgmt wpa-psk wifi-sec.psk "the password" > wifi/workshop.nmconnection
-```
-
-Or let the build take the network this machine is on (SSID and password,
-read from NetworkManager; nothing is written to the repo):
-
-```sh
-sudo ./build.sh --host-wifi
 ```
 
 Without one, `presale-auto` leaves 8.1 open and `presale-guided` connects
